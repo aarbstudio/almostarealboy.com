@@ -50,6 +50,11 @@ const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const enc = new TextEncoder(), dec = new TextDecoder();
 const subtle = crypto.subtle;
 const PBKDF2_ITERATIONS = 600000, HKDF_INFO = "aarb-backlog-v1";
+const REMEMBER_KEY = "aarb-backlog-remember-v1", REMEMBER_DAYS = 30;
+// "Remember on this device": stores the unwrapped private key in this
+// browser's localStorage (never sent to any server, unlike a cookie, which
+// would be transmitted on every request). Anyone with this browser profile
+// can open the backlog until it expires or is forgotten.
 
 async function deriveWrapKey(passphrase, salt, iterations) {
   const base = await subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
@@ -133,7 +138,8 @@ function renderBacklog(data, envelope) {
   const ideas = [...(data.ideas || [])].sort((a,b) => (b.scores?.total||0) - (a.scores?.total||0));
   const statuses = [...new Set(ideas.map(i => i.status))];
   $("#app").innerHTML = `
-    <p class="meta">Updated ${esc(data.updated || "")} · data encrypted ${esc(envelope.updated_at || "")} · ${ideas.length} ideas</p>
+    <p class="meta">Updated ${esc(data.updated || "")} · data encrypted ${esc(envelope.updated_at || "")} · ${ideas.length} ideas
+    · <a href="#" id="forget">Forget this device / lock</a></p>
     <div class="filters">
       <select id="f-status"><option value="">All statuses</option>${statuses.map(s=>`<option>${esc(s)}</option>`).join("")}</select>
       <select id="f-verdict"><option value="">All verdicts</option><option>keep</option><option>revise</option><option>kill</option></select>
@@ -164,9 +170,34 @@ function renderBacklog(data, envelope) {
       b.textContent = "Copied — paste to Pinata ✓";
     }));
   };
+  $("#forget").addEventListener("click", (e) => { e.preventDefault(); localStorage.removeItem(REMEMBER_KEY); location.reload(); });
   $("#f-status").addEventListener("change", draw);
   $("#f-verdict").addEventListener("change", draw);
   draw();
+}
+
+async function unlockWithPrivateJwk(privateJwk) {
+  const envelope = await fetchJson("data.json");
+  if (!envelope) throw new Error("no-data");
+  const priv = await subtle.importKey("jwk", privateJwk, {name:"ECDH", namedCurve:"P-256"}, false, ["deriveBits"]);
+  const ephPub = await subtle.importKey("jwk", envelope.ephemeral_public_jwk, {name:"ECDH", namedCurve:"P-256"}, false, []);
+  const shared = await subtle.deriveBits({name:"ECDH", public:ephPub}, priv, 256);
+  const hkdf = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
+  const dataKey = await subtle.deriveKey(
+    {name:"HKDF", hash:"SHA-256", salt:unb64(envelope.hkdf_salt), info:enc.encode(HKDF_INFO)},
+    hkdf, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const pt = await subtle.decrypt({name:"AES-GCM", iv:unb64(envelope.iv)}, dataKey, unb64(envelope.ciphertext));
+  renderBacklog(JSON.parse(dec.decode(pt)), envelope);
+}
+
+function rememberedKey() {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved.privateJwk || Date.now() > saved.expires) { localStorage.removeItem(REMEMBER_KEY); return null; }
+    return saved.privateJwk;
+  } catch { return null; }
 }
 
 function showUnlock(config) {
@@ -175,6 +206,9 @@ function showUnlock(config) {
     <h2>Unlock</h2>
     <label for="pw">Passphrase</label>
     <input type="password" id="pw" autocomplete="current-password">
+    <label style="font-weight:400"><input type="checkbox" id="remember" checked>
+    Remember on this device for ${REMEMBER_DAYS} days (skip the passphrase next time;
+    anyone using this browser profile can open the backlog until then)</label>
     <p class="err hidden" id="unlock-err"></p>
     <button id="unlock-btn">Unlock backlog</button>
   </section>`;
@@ -185,31 +219,34 @@ function showUnlock(config) {
       const wrapKey = await deriveWrapKey($("#pw").value, unb64(config.salt), config.iterations);
       const privBytes = await subtle.decrypt({name:"AES-GCM", iv:unb64(config.wrap_iv)}, wrapKey, unb64(config.wrapped_private_key));
       const privateJwk = JSON.parse(dec.decode(privBytes));
-      const envelope = await fetchJson("data.json");
-      if (!envelope) { err.textContent = "Setup not finished: encrypted data (data.json) isn't published yet. Tell Pinata."; err.classList.remove("hidden"); return; }
-      const priv = await subtle.importKey("jwk", privateJwk, {name:"ECDH", namedCurve:"P-256"}, false, ["deriveBits"]);
-      const ephPub = await subtle.importKey("jwk", envelope.ephemeral_public_jwk, {name:"ECDH", namedCurve:"P-256"}, false, []);
-      const shared = await subtle.deriveBits({name:"ECDH", public:ephPub}, priv, 256);
-      const hkdf = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
-      const dataKey = await subtle.deriveKey(
-        {name:"HKDF", hash:"SHA-256", salt:unb64(envelope.hkdf_salt), info:enc.encode(HKDF_INFO)},
-        hkdf, {name:"AES-GCM", length:256}, false, ["decrypt"]);
-      const pt = await subtle.decrypt({name:"AES-GCM", iv:unb64(envelope.iv)}, dataKey, unb64(envelope.ciphertext));
-      renderBacklog(JSON.parse(dec.decode(pt)), envelope);
+      if ($("#remember").checked) {
+        localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+          privateJwk, expires: Date.now() + REMEMBER_DAYS * 24 * 60 * 60 * 1000
+        }));
+      }
+      await unlockWithPrivateJwk(privateJwk);
     } catch (e) {
-      err.textContent = "Couldn't unlock — wrong passphrase, or data doesn't match this key.";
+      if (e.message === "no-data") err.textContent = "Setup not finished: encrypted data (data.json) isn't published yet. Tell Pinata.";
+      else err.textContent = "Couldn't unlock — wrong passphrase, or data doesn't match this key.";
       err.classList.remove("hidden");
     } finally { btn.disabled = false; btn.textContent = "Unlock backlog"; }
   };
   $("#unlock-btn").addEventListener("click", go);
   $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  $("#pw").focus();
 }
 
 (async () => {
   if (!crypto?.subtle) { $("#app").innerHTML = `<p class="err">This page needs a secure browser context (https).</p>`; return; }
   const config = await fetchJson("config.json");
-  if (config?.wrapped_private_key && config?.public_key_jwk) showUnlock(config);
-  else showSetup();
+  if (config?.wrapped_private_key && config?.public_key_jwk) {
+    const saved = rememberedKey();
+    if (saved) {
+      try { await unlockWithPrivateJwk(saved); return; }
+      catch { localStorage.removeItem(REMEMBER_KEY); }
+    }
+    showUnlock(config);
+  } else showSetup();
 })();
 </script>
 </body>
