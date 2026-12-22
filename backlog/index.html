@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Drama Idea Backlog — private</title>
+<style>
+  :root{--bg:#fff8ec;--ink:#2b2118;--muted:#7a6a58;--card:#fffdf7;--line:#ead9bd;--accent:#c96f2e;--keep:#2e7d4f;--revise:#b8860b;--kill:#b23a3a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,"Avenir Next",Avenir,system-ui,-apple-system,sans-serif;line-height:1.45}
+  main{max-width:880px;margin:0 auto;padding:32px 18px 64px}
+  h1{font-size:2rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 24px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 2px 10px rgba(120,80,20,.06)}
+  label{display:block;font-weight:600;margin:14px 0 6px}
+  input[type=password],select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem;background:#fff}
+  button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:11px 22px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:16px}
+  button.secondary{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+  button:disabled{opacity:.55;cursor:wait}
+  textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:ui-monospace,Menlo,monospace;font-size:.78rem}
+  .err{color:var(--kill);font-weight:600}
+  .ok{color:var(--keep);font-weight:600}
+  .filters{display:flex;gap:10px;flex-wrap:wrap}
+  .filters select{width:auto;flex:1;min-width:150px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:14px 0}
+  .card h2{margin:0 0 6px;font-size:1.25rem}
+  .pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:700;background:#f3e5cd;margin-right:6px}
+  .verdict-keep{color:var(--keep)} .verdict-revise{color:var(--revise)} .verdict-kill{color:var(--kill)}
+  .meta{color:var(--muted);font-size:.9rem}
+  a{color:var(--accent)}
+  ul{margin:6px 0;padding-left:20px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎭 Drama Idea Backlog</h1>
+  <p class="sub">Almost a Real Boy — private. Encrypted in your browser; the passphrase never leaves this page.</p>
+  <div id="app"><p class="meta">Loading…</p></div>
+</main>
+<script>
+"use strict";
+const $ = (s, el=document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const enc = new TextEncoder(), dec = new TextDecoder();
+const subtle = crypto.subtle;
+const PBKDF2_ITERATIONS = 600000, HKDF_INFO = "aarb-backlog-v1";
+
+async function deriveWrapKey(passphrase, salt, iterations) {
+  const base = await subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  return subtle.deriveKey({name:"PBKDF2", salt, iterations, hash:"SHA-256"}, base,
+    {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+
+async function fetchJson(path) {
+  try {
+    const r = await fetch(path, {cache:"no-store"});
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+function showSetup() {
+  $("#app").innerHTML = `
+  <section class="panel">
+    <h2>First-run setup</h2>
+    <p>Choose a passphrase (12+ characters — use your password manager).
+    It encrypts a private key generated <strong>in this browser</strong>.
+    The passphrase is never sent anywhere, and there is <strong>no recovery</strong> if you lose it.</p>
+    <label for="pw1">Passphrase</label>
+    <input type="password" id="pw1" autocomplete="new-password">
+    <label for="pw2">Passphrase again</label>
+    <input type="password" id="pw2" autocomplete="new-password">
+    <p class="err hidden" id="setup-err"></p>
+    <button id="setup-btn">Generate my keys</button>
+    <div id="setup-out" class="hidden">
+      <p class="ok">Keys generated. Copy this setup blob and paste it back to Pinata in chat.
+      It contains only your public key and your passphrase-wrapped private key — safe to share.</p>
+      <textarea id="blob" readonly></textarea>
+      <button class="secondary" id="copy-btn">Copy setup blob</button>
+      <p class="meta">Pinata will commit it as backlog/config.json plus the encrypted backlog data.
+      Then reload this page and unlock with your passphrase.</p>
+    </div>
+  </section>`;
+  $("#setup-btn").addEventListener("click", async () => {
+    const err = $("#setup-err"), btn = $("#setup-btn");
+    err.classList.add("hidden");
+    const pw1 = $("#pw1").value, pw2 = $("#pw2").value;
+    if (pw1.length < 12) { err.textContent = "Passphrase must be at least 12 characters."; err.classList.remove("hidden"); return; }
+    if (pw1 !== pw2) { err.textContent = "Passphrases don't match."; err.classList.remove("hidden"); return; }
+    btn.disabled = true; btn.textContent = "Generating…";
+    try {
+      const pair = await subtle.generateKey({name:"ECDH", namedCurve:"P-256"}, true, ["deriveBits"]);
+      const publicJwk = await subtle.exportKey("jwk", pair.publicKey);
+      const privateJwk = await subtle.exportKey("jwk", pair.privateKey);
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const wrapKey = await deriveWrapKey(pw1, salt, PBKDF2_ITERATIONS);
+      const wrapped = await subtle.encrypt({name:"AES-GCM", iv}, wrapKey, enc.encode(JSON.stringify(privateJwk)));
+      const blob = {
+        type: "aarb-backlog-setup", version: 1,
+        alg: "ECDH-P256+HKDF-SHA256+AES-256-GCM",
+        public_key_jwk: publicJwk,
+        kdf: "PBKDF2-SHA256", iterations: PBKDF2_ITERATIONS,
+        salt: b64(salt), wrap_iv: b64(iv), wrapped_private_key: b64(wrapped),
+        created_at: new Date().toISOString()
+      };
+      $("#blob").value = JSON.stringify(blob, null, 2);
+      $("#setup-out").classList.remove("hidden");
+      $("#pw1").value = $("#pw2").value = "";
+    } catch (e) {
+      err.textContent = "Setup failed: " + e.message; err.classList.remove("hidden");
+    } finally { btn.disabled = false; btn.textContent = "Generate my keys"; }
+  });
+  $("#copy-btn")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("#blob").value);
+    $("#copy-btn").textContent = "Copied ✓";
+  });
+}
+
+function safeLink(url, label) {
+  if (typeof url !== "string") return "";
+  if (/^https?:\/\//i.test(url)) return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label || url)}</a>`;
+  return `<span class="meta">${esc(label || url)}: ${esc(url)}</span>`;
+}
+
+function renderBacklog(data, envelope) {
+  const ideas = [...(data.ideas || [])].sort((a,b) => (b.scores?.total||0) - (a.scores?.total||0));
+  const statuses = [...new Set(ideas.map(i => i.status))];
+  $("#app").innerHTML = `
+    <p class="meta">Updated ${esc(data.updated || "")} · data encrypted ${esc(envelope.updated_at || "")} · ${ideas.length} ideas</p>
+    <div class="filters">
+      <select id="f-status"><option value="">All statuses</option>${statuses.map(s=>`<option>${esc(s)}</option>`).join("")}</select>
+      <select id="f-verdict"><option value="">All verdicts</option><option>keep</option><option>revise</option><option>kill</option></select>
+    </div>
+    <div id="cards"></div>`;
+  const draw = () => {
+    const fs = $("#f-status").value, fv = $("#f-verdict").value;
+    $("#cards").innerHTML = ideas
+      .filter(i => (!fs || i.status === fs) && (!fv || i.verdict?.call === fv))
+      .map(i => `
+      <article class="card">
+        <h2>${esc(i.title)}</h2>
+        <p><span class="pill">${esc(i.status)}</span>
+           <span class="pill verdict-${esc(i.verdict?.call)}">${esc(i.verdict?.call)}</span>
+           <span class="pill">${esc(i.scores?.total)}/30</span>
+           <span class="pill">${i.started ? "started " + esc(i.started_date || "") : "not started"}</span></p>
+        <p>${esc(i.logline)}</p>
+        <p class="meta"><strong>Verdict:</strong> ${esc(i.verdict?.reason)}</p>
+        <p class="meta"><strong>Next:</strong> ${esc(i.next_action)} · <strong>Last improved:</strong> ${esc(i.last_improved)}</p>
+        ${(i.trend_evidence||[]).length ? `<p class="meta"><strong>Trend evidence:</strong></p><ul>${i.trend_evidence.map(t=>`<li>${safeLink(t.url, t.url)} <span class="meta">— ${esc(t.note)} (checked ${esc(t.checked)})</span></li>`).join("")}</ul>` : ""}
+        ${Object.keys(i.project_links||{}).length ? `<p class="meta"><strong>Project:</strong> ${Object.entries(i.project_links).map(([k,v])=>safeLink(v,k)).join(" · ")}</p>` : ""}
+        ${(i.analytics_links||[]).length ? `<p class="meta"><strong>Analytics:</strong> ${i.analytics_links.map(u=>safeLink(u,u)).join(" · ")}</p>` : `<p class="meta"><strong>Analytics:</strong> none yet (not released)</p>`}
+        ${i.started ? "" : `<button class="secondary start-btn" data-title="${esc(i.title)}">Start this idea</button>
+        <p class="meta">This static page can't write back — the button copies a message to paste to Pinata, who marks it started in the canonical backlog.</p>`}
+      </article>`).join("") || `<p class="meta">No ideas match.</p>`;
+    document.querySelectorAll(".start-btn").forEach(b => b.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(`Pinata, start "${b.dataset.title}" in the drama backlog.`);
+      b.textContent = "Copied — paste to Pinata ✓";
+    }));
+  };
+  $("#f-status").addEventListener("change", draw);
+  $("#f-verdict").addEventListener("change", draw);
+  draw();
+}
+
+function showUnlock(config) {
+  $("#app").innerHTML = `
+  <section class="panel">
+    <h2>Unlock</h2>
+    <label for="pw">Passphrase</label>
+    <input type="password" id="pw" autocomplete="current-password">
+    <p class="err hidden" id="unlock-err"></p>
+    <button id="unlock-btn">Unlock backlog</button>
+  </section>`;
+  const go = async () => {
+    const err = $("#unlock-err"), btn = $("#unlock-btn");
+    err.classList.add("hidden"); btn.disabled = true; btn.textContent = "Unlocking…";
+    try {
+      const wrapKey = await deriveWrapKey($("#pw").value, unb64(config.salt), config.iterations);
+      const privBytes = await subtle.decrypt({name:"AES-GCM", iv:unb64(config.wrap_iv)}, wrapKey, unb64(config.wrapped_private_key));
+      const privateJwk = JSON.parse(dec.decode(privBytes));
+      const envelope = await fetchJson("data.json");
+      if (!envelope) { err.textContent = "Setup not finished: encrypted data (data.json) isn't published yet. Tell Pinata."; err.classList.remove("hidden"); return; }
+      const priv = await subtle.importKey("jwk", privateJwk, {name:"ECDH", namedCurve:"P-256"}, false, ["deriveBits"]);
+      const ephPub = await subtle.importKey("jwk", envelope.ephemeral_public_jwk, {name:"ECDH", namedCurve:"P-256"}, false, []);
+      const shared = await subtle.deriveBits({name:"ECDH", public:ephPub}, priv, 256);
+      const hkdf = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
+      const dataKey = await subtle.deriveKey(
+        {name:"HKDF", hash:"SHA-256", salt:unb64(envelope.hkdf_salt), info:enc.encode(HKDF_INFO)},
+        hkdf, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+      const pt = await subtle.decrypt({name:"AES-GCM", iv:unb64(envelope.iv)}, dataKey, unb64(envelope.ciphertext));
+      renderBacklog(JSON.parse(dec.decode(pt)), envelope);
+    } catch (e) {
+      err.textContent = "Couldn't unlock — wrong passphrase, or data doesn't match this key.";
+      err.classList.remove("hidden");
+    } finally { btn.disabled = false; btn.textContent = "Unlock backlog"; }
+  };
+  $("#unlock-btn").addEventListener("click", go);
+  $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+}
+
+(async () => {
+  if (!crypto?.subtle) { $("#app").innerHTML = `<p class="err">This page needs a secure browser context (https).</p>`; return; }
+  const config = await fetchJson("config.json");
+  if (config?.wrapped_private_key && config?.public_key_jwk) showUnlock(config);
+  else showSetup();
+})();
+</script>
+</body>
+</html>
