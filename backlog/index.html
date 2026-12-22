@@ -155,18 +155,27 @@ function renderBacklog(data, envelope) {
         <p><span class="pill">${esc(i.status)}</span>
            <span class="pill verdict-${esc(i.verdict?.call)}">${esc(i.verdict?.call)}</span>
            <span class="pill">${esc(i.scores?.total)}/30</span>
-           <span class="pill">${i.started ? "started " + esc(i.started_date || "") : "not started"}</span></p>
+           <span class="pill">${i.started ? "▶ started " + esc(i.started_date || "") : "not started"}</span>
+           ${i.script_rating ? `<span class="pill">script ${esc(i.script_rating.overall)}/10</span>` : ""}
+           ${i.episode_count ? `<span class="pill">${esc(i.episode_count.episodes)} episodes</span>` : ""}</p>
         <p>${esc(i.logline)}</p>
         <p class="meta"><strong>Verdict:</strong> ${esc(i.verdict?.reason)}</p>
         <p class="meta"><strong>Next:</strong> ${esc(i.next_action)} · <strong>Last improved:</strong> ${esc(i.last_improved)}</p>
         ${(i.trend_evidence||[]).length ? `<p class="meta"><strong>Trend evidence:</strong></p><ul>${i.trend_evidence.map(t=>`<li>${safeLink(t.url, t.url)} <span class="meta">— ${esc(t.note)} (checked ${esc(t.checked)})</span></li>`).join("")}</ul>` : ""}
         ${Object.keys(i.project_links||{}).length ? `<p class="meta"><strong>Project:</strong> ${Object.entries(i.project_links).map(([k,v])=>safeLink(v,k)).join(" · ")}</p>` : ""}
         ${(i.analytics_links||[]).length ? `<p class="meta"><strong>Analytics:</strong> ${i.analytics_links.map(u=>safeLink(u,u)).join(" · ")}</p>` : `<p class="meta"><strong>Analytics:</strong> none yet (not released)</p>`}
-        ${i.started ? "" : `<button class="secondary start-btn" data-title="${esc(i.title)}">Start this idea</button>
-        <p class="meta">This static page can't write back — the button copies a message to paste to Pinata, who marks it started in the canonical backlog.</p>`}
+        ${i.script_rating ? `<p class="meta"><strong>Script rating:</strong> ${esc(i.script_rating.overall)}/10 — hook ${esc(i.script_rating.hook)}, romance/comedy ${esc(i.script_rating.romance_comedy)}, characters ${esc(i.script_rating.characters)}, engine ${esc(i.script_rating.episode_engine)}, ending ${esc(i.script_rating.ending)}, originality ${esc(i.script_rating.originality)}, producibility ${esc(i.script_rating.producibility)}. <strong>Weak spots:</strong> ${esc(i.script_rating.weak_spots)}</p>` : ""}
+        ${i.episode_count ? `<p class="meta"><strong>Episodes:</strong> ${esc(i.episode_count.decision)}</p>` : ""}
+        ${i.started
+          ? `<button class="start-btn" data-title="${esc(i.title)}" data-started="1">▶ Started — continue with Pinata</button>
+             <p class="meta">Already started ${esc(i.started_date || "")}. The button copies the next-step message to paste to Pinata.</p>`
+          : `<button class="secondary start-btn" data-title="${esc(i.title)}">Start this idea</button>
+             <p class="meta">This static page can't write back — the button copies a message to paste to Pinata, who marks it started in the canonical backlog.</p>`}
       </article>`).join("") || `<p class="meta">No ideas match.</p>`;
     document.querySelectorAll(".start-btn").forEach(b => b.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(`Pinata, start "${b.dataset.title}" in the drama backlog.`);
+      await navigator.clipboard.writeText(b.dataset.started
+        ? `Pinata, continue "${b.dataset.title}" — what's the next step?`
+        : `Pinata, start "${b.dataset.title}" in the drama backlog.`);
       b.textContent = "Copied — paste to Pinata ✓";
     }));
   };
