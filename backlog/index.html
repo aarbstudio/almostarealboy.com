@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src blob:; base-uri 'none'; form-action 'none'">
 <title>Drama Idea Backlog — private</title>
 <style>
   :root{--bg:#fff8ec;--ink:#2b2118;--muted:#7a6a58;--card:#fffdf7;--line:#ead9bd;--accent:#c96f2e;--keep:#2e7d4f;--revise:#b8860b;--kill:#b23a3a}
@@ -33,6 +33,13 @@
   a{color:var(--accent)}
   ul{margin:6px 0;padding-left:20px}
   .hidden{display:none}
+  .animatics{margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px}
+  .animatics h3{margin:0 0 8px;font-size:1rem}
+  .animatic{margin:0 0 16px}
+  .animatic .animatic-label{font-weight:700;margin:0 0 2px}
+  .animatic button{margin-top:8px}
+  .animatic video{display:block;width:100%;max-width:360px;aspect-ratio:9/16;max-height:72vh;object-fit:contain;background:#000;border-radius:12px;margin-top:10px}
+  .qc-passed,.qc-approved{color:var(--keep)} .qc-needs-fix{color:var(--kill)} .qc-unchecked{color:var(--revise)}
 </style>
 </head>
 <body>
@@ -60,6 +67,72 @@ async function deriveWrapKey(passphrase, salt, iterations) {
   const base = await subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
   return subtle.deriveKey({name:"PBKDF2", salt, iterations, hash:"SHA-256"}, base,
     {name:"AES-GCM", length:256}, false, ["encrypt","decrypt"]);
+}
+
+// --- encrypted animatics ---
+// Asset files under assets/ are ciphertext only, with opaque hex names.
+// All metadata (label, duration, qc) arrives inside the encrypted
+// data.json as ideas[].animatics[]; nothing identifying is in page code
+// or asset names. Decryption reuses the exact data-envelope derivation.
+let unlockedPrivateKey = null; // CryptoKey, set on unlock, cleared on lock
+const animaticObjectUrls = new Set();
+let drawGeneration = 0; // bumped on every redraw/lock to cancel stale decrypts
+const ASSET_RE = /^assets\/[0-9a-f]{16,64}\.(bin|json)$/;
+
+function revokeAnimaticUrls() {
+  for (const url of animaticObjectUrls) URL.revokeObjectURL(url);
+  animaticObjectUrls.clear();
+}
+
+async function deriveEnvelopeKey(privateKey, envelope) {
+  const ephPub = await subtle.importKey("jwk", envelope.ephemeral_public_jwk, {name:"ECDH", namedCurve:"P-256"}, false, []);
+  const shared = await subtle.deriveBits({name:"ECDH", public:ephPub}, privateKey, 256);
+  const hkdf = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
+  return subtle.deriveKey(
+    {name:"HKDF", hash:"SHA-256", salt:unb64(envelope.hkdf_salt), info:enc.encode(HKDF_INFO)},
+    hkdf, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+}
+
+// Envelope formats (see encrypt-animatic.mjs): binary "AAR1" + uint32-BE
+// header length + JSON header + ciphertext, or text JSON with base64
+// ciphertext (same shape as data.json). Detected by magic vs '{'.
+function parseAnimaticEnvelope(buf) {
+  const u8 = new Uint8Array(buf);
+  if (u8.length >= 8 && dec.decode(u8.subarray(0, 4)) === "AAR1") {
+    const headerLen = new DataView(buf).getUint32(4, false);
+    if (headerLen < 2 || headerLen > 65536 || 8 + headerLen > u8.length) throw new Error("bad asset header");
+    return {header: JSON.parse(dec.decode(u8.subarray(8, 8 + headerLen))), ciphertext: u8.subarray(8 + headerLen)};
+  }
+  if (u8[0] === 0x7b) {
+    const {ciphertext, ...header} = JSON.parse(dec.decode(u8));
+    if (typeof ciphertext !== "string") throw new Error("asset missing ciphertext");
+    return {header, ciphertext: unb64(ciphertext)};
+  }
+  throw new Error("unrecognized asset format");
+}
+
+async function decryptAnimaticToBlob(entry) {
+  if (!unlockedPrivateKey) throw new Error("locked");
+  if (!ASSET_RE.test(entry?.asset || "")) throw new Error("bad asset path");
+  // Opaque names are immutable (never reused), so force-cache is safe.
+  const r = await fetch(entry.asset, {cache:"force-cache"});
+  if (!r.ok) throw new Error("asset fetch failed (HTTP " + r.status + ")");
+  const {header, ciphertext} = parseAnimaticEnvelope(await r.arrayBuffer());
+  if (header.version !== 1 || header.alg !== "ECDH-P256+HKDF-SHA256+AES-256-GCM") throw new Error("unsupported asset version");
+  const key = await deriveEnvelopeKey(unlockedPrivateKey, header);
+  const pt = await subtle.decrypt({name:"AES-GCM", iv:unb64(header.iv)}, key, ciphertext);
+  const mime = entry.mime === "video/webm" ? "video/webm" : "video/mp4";
+  return new Blob([pt], {type: mime});
+}
+
+function fmtDuration(sec) {
+  if (typeof sec !== "number" || !isFinite(sec) || sec < 0) return "";
+  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+function fmtSize(bytes) {
+  if (typeof bytes !== "number" || !isFinite(bytes) || bytes < 0) return "";
+  return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.round(bytes / 1024) + " KB";
 }
 
 async function fetchJson(path) {
@@ -146,6 +219,9 @@ function renderBacklog(data, envelope) {
     </div>
     <div id="cards"></div>`;
   const draw = () => {
+    revokeAnimaticUrls(); // players from the previous draw are discarded
+    const generation = ++drawGeneration;
+    const animaticEntries = []; // index -> metadata entry, for click binding
     const fs = $("#f-status").value, fv = $("#f-verdict").value;
     $("#cards").innerHTML = ideas
       .filter(i => (!fs || i.status === fs) && (!fv || i.verdict?.call === fv))
@@ -166,6 +242,18 @@ function renderBacklog(data, envelope) {
         ${(i.analytics_links||[]).length ? `<p class="meta"><strong>Analytics:</strong> ${i.analytics_links.map(u=>safeLink(u,u)).join(" · ")}</p>` : `<p class="meta"><strong>Analytics:</strong> none yet (not released)</p>`}
         ${i.script_rating ? `<p class="meta"><strong>Script rating:</strong> ${esc(i.script_rating.overall)}/10 — hook ${esc(i.script_rating.hook)}, romance/comedy ${esc(i.script_rating.romance_comedy)}, characters ${esc(i.script_rating.characters)}, engine ${esc(i.script_rating.episode_engine)}, ending ${esc(i.script_rating.ending)}, originality ${esc(i.script_rating.originality)}, producibility ${esc(i.script_rating.producibility)}. <strong>Weak spots:</strong> ${esc(i.script_rating.weak_spots)}</p>` : ""}
         ${i.episode_count ? `<p class="meta"><strong>Episodes:</strong> ${esc(i.episode_count.decision)}</p>` : ""}
+        ${(i.animatics||[]).length ? `<div class="animatics"><h3>🎬 Animatics (${i.animatics.length})</h3>${i.animatics.map(a => {
+          const idx = animaticEntries.push(a) - 1;
+          const meta = [fmtDuration(a.duration_sec), fmtSize(a.size_bytes)].filter(Boolean).join(" · ");
+          return `<div class="animatic">
+            <p class="animatic-label">${esc(a.label || "Animatic")}${a.qc_status ? ` <span class="pill qc-${esc(a.qc_status)}">qc: ${esc(a.qc_status)}</span>` : ""}</p>
+            ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
+            ${a.note ? `<p class="meta">${esc(a.note)}</p>` : ""}
+            <button class="secondary animatic-btn" data-animatic-idx="${idx}">▶ Play animatic</button>
+            <p class="meta animatic-status" role="status"></p>
+            <div class="animatic-slot"></div>
+          </div>`;
+        }).join("")}</div>` : ""}
         ${i.started
           ? `<button class="start-btn" data-title="${esc(i.title)}" data-started="1">▶ Started — continue with Pinata</button>
              <p class="meta">Already started ${esc(i.started_date || "")}. The button copies the next-step message to paste to Pinata.</p>`
@@ -178,8 +266,35 @@ function renderBacklog(data, envelope) {
         : `Pinata, start "${b.dataset.title}" in the drama backlog.`);
       b.textContent = "Copied — paste to Pinata ✓";
     }));
+    document.querySelectorAll(".animatic-btn").forEach(b => b.addEventListener("click", async () => {
+      const entry = animaticEntries[Number(b.dataset.animaticIdx)];
+      const wrap = b.closest(".animatic"), slot = wrap.querySelector(".animatic-slot"), status = wrap.querySelector(".animatic-status");
+      b.disabled = true; b.textContent = "Decrypting…";
+      status.className = "meta animatic-status"; status.textContent = "Fetching and decrypting in your browser…";
+      try {
+        const blob = await decryptAnimaticToBlob(entry);
+        if (generation !== drawGeneration || !slot.isConnected) return; // redrawn/locked meanwhile
+        if (slot._objectUrl) { URL.revokeObjectURL(slot._objectUrl); animaticObjectUrls.delete(slot._objectUrl); }
+        const url = URL.createObjectURL(blob);
+        slot._objectUrl = url; animaticObjectUrls.add(url);
+        const video = document.createElement("video");
+        video.controls = true; video.playsInline = true; video.preload = "metadata"; video.src = url;
+        video.addEventListener("play", () => document.querySelectorAll(".animatic video").forEach(v => { if (v !== video) v.pause(); }));
+        slot.replaceChildren(video);
+        status.textContent = "";
+        b.textContent = "↻ Re-decrypt";
+        video.play().catch(() => {}); // async decrypt may lose the tap gesture; controls remain
+      } catch (e) {
+        if (generation !== drawGeneration || !slot.isConnected) return;
+        status.className = "err animatic-status";
+        status.textContent = "Couldn't decrypt this animatic (" + e.message + ").";
+        b.textContent = "▶ Retry";
+      } finally {
+        if (slot.isConnected) b.disabled = false;
+      }
+    }));
   };
-  $("#forget").addEventListener("click", (e) => { e.preventDefault(); localStorage.removeItem(REMEMBER_KEY); location.reload(); });
+  $("#forget").addEventListener("click", (e) => { e.preventDefault(); drawGeneration++; revokeAnimaticUrls(); unlockedPrivateKey = null; localStorage.removeItem(REMEMBER_KEY); location.reload(); });
   $("#f-status").addEventListener("change", draw);
   $("#f-verdict").addEventListener("change", draw);
   draw();
@@ -189,13 +304,9 @@ async function unlockWithPrivateJwk(privateJwk) {
   const envelope = await fetchJson("data.json");
   if (!envelope) throw new Error("no-data");
   const priv = await subtle.importKey("jwk", privateJwk, {name:"ECDH", namedCurve:"P-256"}, false, ["deriveBits"]);
-  const ephPub = await subtle.importKey("jwk", envelope.ephemeral_public_jwk, {name:"ECDH", namedCurve:"P-256"}, false, []);
-  const shared = await subtle.deriveBits({name:"ECDH", public:ephPub}, priv, 256);
-  const hkdf = await subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
-  const dataKey = await subtle.deriveKey(
-    {name:"HKDF", hash:"SHA-256", salt:unb64(envelope.hkdf_salt), info:enc.encode(HKDF_INFO)},
-    hkdf, {name:"AES-GCM", length:256}, false, ["decrypt"]);
+  const dataKey = await deriveEnvelopeKey(priv, envelope);
   const pt = await subtle.decrypt({name:"AES-GCM", iv:unb64(envelope.iv)}, dataKey, unb64(envelope.ciphertext));
+  unlockedPrivateKey = priv; // retained (non-extractable) for animatic decrypts until lock/redraw-away
   renderBacklog(JSON.parse(dec.decode(pt)), envelope);
 }
 
