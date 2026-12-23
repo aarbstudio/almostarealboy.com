@@ -242,14 +242,14 @@ function renderBacklog(data, envelope) {
         ${(i.analytics_links||[]).length ? `<p class="meta"><strong>Analytics:</strong> ${i.analytics_links.map(u=>safeLink(u,u)).join(" · ")}</p>` : `<p class="meta"><strong>Analytics:</strong> none yet (not released)</p>`}
         ${i.script_rating ? `<p class="meta"><strong>Script rating:</strong> ${esc(i.script_rating.overall)}/10 — hook ${esc(i.script_rating.hook)}, romance/comedy ${esc(i.script_rating.romance_comedy)}, characters ${esc(i.script_rating.characters)}, engine ${esc(i.script_rating.episode_engine)}, ending ${esc(i.script_rating.ending)}, originality ${esc(i.script_rating.originality)}, producibility ${esc(i.script_rating.producibility)}. <strong>Weak spots:</strong> ${esc(i.script_rating.weak_spots)}</p>` : ""}
         ${i.episode_count ? `<p class="meta"><strong>Episodes:</strong> ${esc(i.episode_count.decision)}</p>` : ""}
-        ${(i.animatics||[]).length ? `<div class="animatics"><h3>🎬 Animatics (${i.animatics.length})</h3>${i.animatics.map(a => {
+        ${(i.animatics||[]).length ? `<div class="animatics"><h3>🎬 Review videos (${i.animatics.length})</h3>${i.animatics.map(a => {
           const idx = animaticEntries.push(a) - 1;
           const meta = [fmtDuration(a.duration_sec), fmtSize(a.size_bytes)].filter(Boolean).join(" · ");
           return `<div class="animatic">
             <p class="animatic-label">${esc(a.label || "Animatic")}${a.qc_status ? ` <span class="pill qc-${esc(a.qc_status)}">qc: ${esc(a.qc_status)}</span>` : ""}</p>
             ${meta ? `<p class="meta">${esc(meta)}</p>` : ""}
             ${a.note ? `<p class="meta">${esc(a.note)}</p>` : ""}
-            <button class="secondary animatic-btn" data-animatic-idx="${idx}">▶ Play animatic</button>
+            <button class="secondary animatic-btn" data-animatic-idx="${idx}">▶ Play video</button>
             <p class="meta animatic-status" role="status"></p>
             <div class="animatic-slot"></div>
           </div>`;
