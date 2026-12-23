@@ -1,5 +1,5 @@
 // Keeps the app shell and the still-locked files on the phone, so it opens without a signal. Never stores anything unlocked.
-const C='studio-v1',SHELL=['./','preview.html','figtree.woff2','manifest.webmanifest','icon-192.png','../backlog/config.json'];
+const C='studio-v2',SHELL=['./','preview.html','inter.woff2','manifest.webmanifest','icon-192.png','../backlog/config.json'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('studio-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET')return;

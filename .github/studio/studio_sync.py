@@ -50,7 +50,7 @@ def main():
         q = ((get(f"uploadposts/post-analytics/{x['request_id']}", platform=x["platform"]) or {}).get("platforms") or {}).get(x["platform"]) or {}
         m = q.get("post_metrics")
         if not m: return o or r  # keep the last known numbers through a failed read
-        return {**r, "state": "live", "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "asof": iso(q.get("as_of")), "views": m.get("views"), "likes": m.get("likes"), "comments": m.get("comments"), "shares": m.get("shares"), "saves": m.get("saves"),
+        return {**r, "state": "live", "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "asof": iso(q.get("as_of")), "views": m.get("views"), "likes": m.get("likes"), "comments": m.get("comments"), "shares": m.get("shares"), "saves": m.get("saves", m.get("favorites") if x["platform"] == "tiktok" else None), "reach": m.get("reach") or (None if m.get("views") else m.get("reach")), "secs": m.get("watch_time_seconds"), "newf": m.get("new_followers"),
                 "watch": m.get("average_time_watched") or m.get("avg_watch_seconds"), "full": m.get("full_video_watched_rate"), "skip": m.get("reels_skip_rate"),
                 "keep": [[int(p["second"]), p["percentage"]] for p in m.get("retention") or []], "note": (m.get("warnings") or [None])[0]}
     with ThreadPoolExecutor(6) as pool: posts = list(pool.map(one, hist))
