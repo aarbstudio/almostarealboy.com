@@ -21,6 +21,16 @@ def seal(config, plain):
 def seal_json(config, plain): h, c = seal(config, plain); return json.dumps({**h, "ciphertext": b64(c)})
 def seal_bin(config, plain): h, c = seal(config, plain); h = json.dumps(h).encode(); return b"AAR1" + struct.pack(">I", len(h)) + h + c
 
+def job_private(secret):
+    """The upload job's own key pair, made from the Upload-Post key. The studio locks a request to its public half."""
+    d = int.from_bytes(HKDF(SHA256(), 48, None, b"aarb-studio-job-v1").derive(secret.encode()), "big")
+    return ec.derive_private_key(d % (0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551-1) + 1, ec.SECP256R1())
+def job_public(secret): n = job_private(secret).public_key().public_numbers(); return {"kty": "EC", "crv": "P-256", "x": u(n.x), "y": u(n.y)}
+def job_open(secret, b):
+    """b = 65-byte public point, 16-byte salt, 12-byte iv, then the locked text"""
+    p = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b[:65]); k = HKDF(SHA256(), 32, b[65:81], b"aarb-studio-request-v1").derive(job_private(secret).exchange(ec.ECDH(), p))
+    return AESGCM(k).decrypt(b[81:93], b[93:], None)
+
 def state(secret, data, back=False):
     """The job's own memory between runs, locked with a key made from the Upload-Post key."""
     a = AESGCM(HKDF(SHA256(), 32, None, b"aarb-studio-state-v1").derive(secret.encode()))
@@ -33,6 +43,8 @@ if __name__ == "__main__":  # seal.py open|save WORKDIR OUTDIR CONFIG
     if mode == "open":
         try: (work/"old.json").write_bytes(state(key, f.read_bytes(), True))
         except Exception: print("No earlier numbers to continue from.")
+        try: (work/"uploads.json").write_bytes(state(key, (out/"uploads.bin").read_bytes(), True))
+        except Exception: pass
     else:
-        d = (work/"data.json").read_bytes(); out.mkdir(parents=True, exist_ok=True)
+        d = json.dumps({**json.loads((work/"data.json").read_text(encoding="utf-8")), "jobKey": job_public(key)}, ensure_ascii=False).encode(); out.mkdir(parents=True, exist_ok=True)
         (out/"data.json").write_text(seal_json(cfg, d)); f.write_bytes(state(key, d))

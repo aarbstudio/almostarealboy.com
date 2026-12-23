@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Set up
         run: |
-          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q --only-binary :all: cryptography==50.0.1
+          python3 -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q --only-binary :all: cryptography==50.0.1 pillow==13.0.0
       - name: Read and encrypt
         env:
           UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
@@ -25,8 +25,9 @@ jobs:
           test -n "$UPLOAD_POST_API_KEY" || { echo "Add the UPLOAD_POST_API_KEY secret first."; exit 1; }
           py="$RUNNER_TEMP/v/bin/python"; w="$RUNNER_TEMP/w"; o="$RUNNER_TEMP/o"; mkdir -p "$w" "$o"
           if git fetch -q --depth 1 origin studio-data; then git show FETCH_HEAD:state.bin > "$o/state.bin" || true; fi
+          if git fetch -q --depth 1 origin studio-uploads; then git show FETCH_HEAD:uploads.bin > "$o/uploads.bin" || true; fi
           "$py" .github/studio/seal.py open "$w" "$o" backlog/config.json
-          "$py" .github/studio/studio_sync.py --light --prev "$w/old.json" --out "$w/data.json" > /dev/null
+          "$py" .github/studio/studio_sync.py --light --prev "$w/old.json" --uploads "$w/uploads.json" --out "$w/data.json" > /dev/null
           "$py" .github/studio/seal.py save "$w" "$o" backlog/config.json
           rm -rf "$w"
       - name: Save
