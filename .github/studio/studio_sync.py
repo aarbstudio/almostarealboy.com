@@ -103,7 +103,7 @@ def main():
         acc = {x: v for x, v in (p.get("social_accounts") or {}).items() if isinstance(v, dict) and v.get("handle")}
         an = get(f"analytics/{p['username']}", platforms=",".join(acc)) or {}
         ch.append({"id": p["username"], "name": p.get("display_name") or p["username"],
-                   "accounts": {x: {"handle": "@"+v["handle"].lstrip("@"), "followers": (an.get(x) or {}).get("followers"), "reauth": bool(v.get("reauth_required"))} for x, v in acc.items()}})
+                   "accounts": {x: {"handle": "@"+v["handle"].lstrip("@"), "followers": (an.get(x) or {}).get("followers"), "reauth": bool(v.get("reauth_required")), **({"views30": q} if (q := ((an.get(x) or {}).get("period_totals") or {}).get("views")) is not None and x == "tiktok" else {})} for x, v in acc.items()}})
     lists = [{"id": x["id"], "ch": c["id"], "title": (x.get("snippet") or {}).get("title") or "Untitled"} for c in ch if "youtube" in c["accounts"] for x in (get("uploadposts/youtube/playlists", user=c["id"]) or {}).get("items", [])] or old.get("playlists", [])
     def one(x):
         r = {"id": f"{x.get('request_id')}-{x['platform']}", "ch": x["profile_username"], "pl": x["platform"], "t": iso(x["upload_timestamp"]), "title": title(x.get("post_title")),
