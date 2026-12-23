@@ -67,6 +67,18 @@ def one(q, st, rec):
         # the record goes out first: if this job dies halfway, nothing is ever sent twice
         rec["state"] = "sending"; mark = {f"s{q['season']}e{q['n']}:{x}": {"state": "unknown", "attempt": 1, "text": "", "release_at": q["when"]} for x in P}
         st["ledger"][q["show"]] = {**led0, **mark}; save(st)
+        w = q.get("pl") or {}
+        if "youtube" in P and w:  # a playlist problem never stops the episode
+            import playlist as pl
+            try:
+                if w.get("new"): pid, note = pl.create(q["channel"], str(w["new"]), str(w.get("about") or ""), pl.square(d/f["cover"], t/"pl.jpg"))
+                else: pid, note = w.get("id") if any(x["id"] == w.get("id") for x in pl.playlists(q["channel"])) else None, None
+                if not pid: raise pl.No("it was not found on the channel")
+                sj = t/"series.json"; sj.write_text(json.dumps({**json.loads(sj.read_text(encoding="utf-8")), "youtube_playlist_id": pid}), encoding="utf-8")
+                r, s, root, *_ = rl(d/"release.json"); (d/"preview.json").write_text(json.dumps({"stamp": stamp(r, s, root)}))
+                m = re.search(r"Approval code: (\w{8})", run(*u, "plan", str(d/"release.json"), "--no-proof", text=True).stdout) or m
+            except (pl.No, OSError) as x: note = f"The playlist step did not work ({x}). Add the episode to it in YouTube Studio."
+            if note: rec["note"] = note
         run(*u, "send", str(d/"release.json"), "--approve", m[1], text=True); led = json.loads(lp.read_text(encoding="utf-8")); st["ledger"][q["show"]] = {**led0, **mark, **led}
         for x in P:
             e = led.get(f"s{q['season']}e{q['n']}:{x}")

@@ -6,19 +6,23 @@
 Then publish data.json to the studio artifact with publish_files (patch mode). --prev keeps the history of totals,
 so pass the data.json that is live now. Each distinct day adds one point.
 """
-import argparse, base64, io, json, os, re, sys
+import argparse, base64, io, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-import urllib.parse, urllib.request
+import urllib.error, urllib.parse, urllib.request
 API = "https://api.upload-post.com/api"; H = {"Authorization": "Apikey " + os.environ.get("UPLOAD_POST_API_KEY", "added-by-network-proxy")}
 
 if os.environ.get("UPLOAD_POST_TEST_PORT"): API = f"http://127.0.0.1:{int(os.environ['UPLOAD_POST_TEST_PORT'])}/api"  # tests only
 
 def get(path, **q):
-    try:
-        with urllib.request.urlopen(urllib.request.Request(f"{API}/{path}?{urllib.parse.urlencode(q)}", headers=H), timeout=45) as g: return json.load(g)
-    except (OSError, ValueError): return None
+    for _ in range(5):  # Upload-Post allows 60 requests a minute; past that it says how long to wait
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{API}/{path}?{urllib.parse.urlencode(q)}", headers=H), timeout=45) as g: return json.load(g)
+        except urllib.error.HTTPError as e:
+            if e.code != 429: return None
+            time.sleep(min(65, int(e.headers.get("Retry-After") or 20)+1))
+        except (OSError, ValueError): return None
 
 def title(t): return re.sub(r"\s+", " ", re.sub(r"#\w+", "", (t or "").split("\n")[0])).strip()[:160] or "Untitled"
 def fetch(u):
@@ -57,6 +61,25 @@ def covers(old, posts, hist, sched, log):
         try: p["cv"] = "ok" if same(c["sig"], fetch(lib[p["ch"]][str(x["platform_post_id"])])) >= .8 else "bad"
         except Exception: p["cv"] = "unread" if age(p["t"], 12) else p.get("cv") or "wait"
     return want
+def small(b):
+    from PIL import Image
+    im = Image.open(io.BytesIO(b)).convert("RGB")
+    if im.width > im.height: w = im.height*9//16; im = im.crop(((im.width-w)//2, 0, (im.width+w)//2, im.height))  # YouTube pads a Short to 4:3
+    im.thumbnail((120, 214)); o = io.BytesIO(); im.save(o, "JPEG", quality=68, optimize=True); return "data:image/jpeg;base64,"+base64.b64encode(o.getvalue()).decode()
+def pictures(old, posts, hist, sched, ch):
+    """A small copy of each post's thumbnail, by post id. Links from the platforms expire, so the picture itself is kept."""
+    raw = {f"{x.get('request_id')}-{x['platform']}": x for x in hist}; ids = {p["id"] for p in posts} | {x["job_id"] for x in sched}; out = {k: v for k, v in old.items() if k in ids}; lib = {}
+    need = [p for p in posts if p["id"] not in out and p["state"] != "failed"]
+    want = {(p["pl"], p["ch"]) for p in need}
+    with ThreadPoolExecutor(6) as pool:
+        for k, m in zip(want, pool.map(lambda a: get("uploadposts/media", platform=a[0], user=a[1], limit=50), want)): lib[k] = {str(x["id"]): x.get("thumbnail_url") for x in (m or {}).get("media", [])}
+        todo = [(p["id"], lib[p["pl"], p["ch"]].get(str(raw[p["id"]].get("platform_post_id")))) for p in need if p["id"] in raw]
+        todo += [(x["job_id"], x.get("cover_preview_url") or (x.get("fields") or {}).get("cover_url")) for x in sched if x["job_id"] not in out]
+        def one(a):
+            try: return a[0], small(fetch(a[1]))
+            except Exception: return a[0], None
+        out.update({k: v for k, v in pool.map(one, [t for t in todo if t[1]]) if v})
+    return out
 when = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
 age = lambda s, h: bool(s) and (datetime.now(timezone.utc) - when(s)).total_seconds() > h*3600
 def iso(t): return t.replace(" ", "T")[:19]+"Z" if t else None
@@ -81,6 +104,7 @@ def main():
         an = get(f"analytics/{p['username']}", platforms=",".join(acc)) or {}
         ch.append({"id": p["username"], "name": p.get("display_name") or p["username"],
                    "accounts": {x: {"handle": "@"+v["handle"].lstrip("@"), "followers": (an.get(x) or {}).get("followers"), "reauth": bool(v.get("reauth_required"))} for x, v in acc.items()}})
+    lists = [{"id": x["id"], "ch": c["id"], "title": (x.get("snippet") or {}).get("title") or "Untitled"} for c in ch if "youtube" in c["accounts"] for x in (get("uploadposts/youtube/playlists", user=c["id"]) or {}).get("items", [])] or old.get("playlists", [])
     def one(x):
         r = {"id": f"{x.get('request_id')}-{x['platform']}", "ch": x["profile_username"], "pl": x["platform"], "t": iso(x["upload_timestamp"]), "title": title(x.get("post_title")),
              "url": x.get("post_url"), "len": (x.get("prevalidation_metadata") or {}).get("duration"), "state": "sent"}
@@ -100,12 +124,13 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     log = json.loads(Path(a.uploads).read_text(encoding="utf-8"))["log"] if a.uploads and Path(a.uploads).exists() else []
     cov = covers(old.get("covers", []), posts, hist, sched["scheduled_posts"], log)
+    pics = pictures(old.get("pics", {}), posts, hist, sched["scheduled_posts"], ch)
     snaps = [s for s in old.get("snaps", []) if s["t"][:10] != now[:10]]
     snaps.append({"t": now, "v": {f"{c['id']}:{x}": sum(p.get("views") or 0 for p in posts if p["ch"] == c["id"] and p["pl"] == x) for c in ch for x in c["accounts"]}})
-    out = {"updated": now, "channels": ch, "posts": sorted(posts, key=lambda p: p["t"], reverse=True), "snaps": snaps, "covers": cov,
+    out = {"updated": now, "channels": ch, "posts": sorted(posts, key=lambda p: p["t"], reverse=True), "snaps": snaps, "covers": cov, "playlists": lists,
            "scheduled": sorted(({"id": x["job_id"], "ch": x["profile_username"], "at": iso(x["scheduled_date"]), "pls": x["platforms"], "title": title(x["title"])} for x in sched["scheduled_posts"]), key=lambda x: x["at"])}
     lines = lambda k: ",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in out[k])
-    Path(a.out).write_text('{"updated":"'+now+'",\n'+",\n".join(f'"{k}":[\n{lines(k)}\n]' for k in ("channels", "posts", "scheduled", "snaps", "covers"))+"}\n", encoding="utf-8")
+    Path(a.out).write_text('{"updated":"'+now+'",\n'+",\n".join(f'"{k}":[\n{lines(k)}\n]' for k in ("channels", "posts", "scheduled", "snaps", "covers", "playlists"))+',\n"pics":{\n'+",\n".join(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in pics.items())+"\n}}\n", encoding="utf-8")
     json.loads(Path(a.out).read_text(encoding="utf-8")); s = [p["state"] for p in posts]
-    print(f"{s.count('live')} live with numbers, {s.count('sent')} sent without numbers yet, {s.count('failed')} not posted, {len(out['scheduled'])} scheduled")
+    print(f"{s.count('live')} live with numbers, {s.count('sent')} sent without numbers yet, {s.count('failed')} not posted, {len(out['scheduled'])} scheduled, {len(pics)} thumbnails")
 if __name__ == "__main__": main()
