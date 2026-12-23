@@ -1,0 +1,337 @@
+{
+ "note": "What the Watch page shows. Only add an episode or a short here once its posts are public. Pictures are img/<id>.webp, 400 by 711.",
+ "channels": {
+  "plotpanic": {
+   "name": "Plot Panic",
+   "about": "Original short dramas. A different story behind every door.",
+   "links": {
+    "youtube": "https://www.youtube.com/@watchplotpanic",
+    "tiktok": "https://www.tiktok.com/@watch.plot.panic",
+    "instagram": "https://www.instagram.com/watchplotpanic/"
+   }
+  },
+  "randomly": {
+   "name": "Randomly Explained",
+   "about": "Quick answers to things you never thought to ask.",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained",
+    "instagram": "https://www.instagram.com/rndmlyexplained/"
+   }
+  }
+ },
+ "shows": [
+  {
+   "id": "second-key",
+   "channel": "plotpanic",
+   "name": "The Second Key",
+   "about": "The night before Lily’s wedding, her mother sews a key into the dress and finds one already hidden there. It opens the front door of the groom’s mother.",
+   "art": "second-key-art.webp",
+   "seasons": [
+    {
+     "n": 1,
+     "episodes": [
+      {
+       "id": "second-key-1",
+       "n": 1,
+       "title": "",
+       "text": "Mara sewed one key into her daughter’s wedding dress. Who put the second one there?",
+       "len": 97,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=AraJhDNhqXQ",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721848418456325389",
+        "instagram": "https://www.instagram.com/reel/DhOR0sahOnm/"
+       }
+      },
+      {
+       "id": "second-key-2",
+       "n": 2,
+       "title": "",
+       "text": "Lily’s getting married tomorrow. Tonight, her fiancé’s mother tells her, “I signed their marriage license.”",
+       "len": 92,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=SNwgFMOzuEA",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721878391783165198",
+        "instagram": "https://www.instagram.com/reel/DhOfLRuuq6S/"
+       }
+      },
+      {
+       "id": "second-key-3",
+       "n": 3,
+       "title": "Uncle Daniel",
+       "text": "Lily’s flower girl calls the groom “Uncle Daniel.” Tonight, Lily has one question for the girl’s mother.",
+       "len": 99,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=KBpqG62lBnI",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721924521527151885",
+        "instagram": "https://www.instagram.com/reel/DhOzn1UpLot/"
+       }
+      },
+      {
+       "id": "second-key-4",
+       "n": 4,
+       "title": "Three Inches",
+       "text": "Claire had a key to Vivian’s house. So why did she have to knock?",
+       "len": 96,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=k_FyLPrrKls",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721941615639678239",
+        "instagram": "https://www.instagram.com/reel/DhO7NblsFYo/"
+       }
+      },
+      {
+       "id": "second-key-5",
+       "n": 5,
+       "title": "The Ride Home",
+       "text": "The night before her wedding, Lily asks Daniel three times for her car keys. Then she calls her mom for a ride.",
+       "len": 111,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=chUJ__pU2ME",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721963408542747918",
+        "instagram": "https://www.instagram.com/reel/DhPE43vOUmY/"
+       }
+      },
+      {
+       "id": "second-key-6",
+       "n": 6,
+       "title": "Just for Tonight",
+       "text": "Daniel asks Lily for five minutes alone. She brings his mother and hers.",
+       "len": 103,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=P_oSdom6QoQ",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721970299973029134",
+        "instagram": "https://www.instagram.com/reel/DhPH8-_BATh/"
+       }
+      },
+      {
+       "id": "second-key-7",
+       "n": 7,
+       "title": "She Has a Key",
+       "text": "Daniel asks Mara to tell her daughter she can’t come home tonight. Vivian remembers the last time her son asked for that favor.",
+       "len": 99,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=dZ6NeC8b5oI",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721978820517039373",
+        "instagram": "https://www.instagram.com/reel/DhPLupDKXpQ/"
+       }
+      },
+      {
+       "id": "second-key-8",
+       "n": 8,
+       "title": "Two Knocks",
+       "text": "Lily called off the wedding. She still wants her mother to finish the dress.",
+       "len": 122,
+       "links": {
+        "youtube": "https://www.youtube.com/watch?v=PvPPzVvHpYU",
+        "tiktok": "https://www.tiktok.com/@watch.plot.panic/video/7721990867044584717",
+        "instagram": "https://www.instagram.com/reel/DhPRFm-K2S3/"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "rows": [
+  {
+   "id": "wild",
+   "name": "Nature, sea and space"
+  },
+  {
+   "id": "home",
+   "name": "Odd things close to home"
+  }
+ ],
+ "shorts": [
+  {
+   "id": "tree-water",
+   "title": "No roots. Still drinks?",
+   "text": "This tree has no roots, yet the water level keeps dropping. Water escaping from needles helps pull more up through tiny channels in the trunk. The outer wood does much of the work.",
+   "len": 32,
+   "row": "wild",
+   "date": "2026-12-23",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7722498915198668046",
+    "instagram": "https://www.instagram.com/reel/DhSywHHBq21/"
+   }
+  },
+  {
+   "id": "one-bulb",
+   "title": "One bulb did this?",
+   "text": "One loose bulb can darken a whole section of Christmas lights. On some strings the bulbs share one path within each group. A gap interrupts that group while another path keeps glowing.",
+   "len": 72,
+   "row": "home",
+   "date": "2026-12-23",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7722282532774874382",
+    "instagram": "https://www.instagram.com/reel/DhRSmnstFAu/"
+   }
+  },
+  {
+   "id": "sky-lights",
+   "title": "Sky high lights?",
+   "text": "Those colored pillars above a snowy street can start at the lamps. Flat ice crystals in the air reflect light toward you. Thousands of tiny reflections can look like one beam.",
+   "len": 30,
+   "row": "wild",
+   "date": "2026-12-22",
+   "links": {
+    "instagram": "https://www.instagram.com/reel/DhQN9bzKvbi/"
+   }
+  },
+  {
+   "id": "reef-trees",
+   "title": "Where did they go?",
+   "text": "Two tiny Christmas trees disappear into one reef. Both crowns belong to one worm. They catch food and help it breathe. When startled, the worm pulls both into its burrow.",
+   "len": 70,
+   "row": "wild",
+   "date": "2026-12-22",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721911446560345358",
+    "instagram": "https://www.instagram.com/reel/DhOt5JsBnGf/"
+   }
+  },
+  {
+   "id": "raspberry",
+   "title": "What just flew into her mouth?",
+   "text": "One raspberry sends a tiny drop of spit flying from Zoe to her sister. That drop can carry bacteria. A cavity takes time and repeated acid attacks on a tooth. The sisters’ trick for keeping the giggles? Backs together, faces apart!",
+   "len": 40,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786584508402958",
+    "instagram": "https://www.instagram.com/reel/DhN2XdgxGds/"
+   }
+  },
+  {
+   "id": "blue-tongue",
+   "title": "Pink dots on a blue tongue?",
+   "text": "The tiny germ blowing a raspberry back is a cartoon. The pink dots are real. Researchers use blue food dye to spot little bumps on the tongue. Some have taste buds tucked inside.",
+   "len": 36,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786440446643469",
+    "instagram": "https://www.instagram.com/reel/DhN2TBXP_xJ/"
+   }
+  },
+  {
+   "id": "wheels",
+   "title": "Why spin backwards?",
+   "text": "The car moves forward, but the wheel looks like it’s turning backward. With six spokes spaced 60° apart, a 50° turn puts the neighboring spoke just 10° behind the starting mark.",
+   "len": 32,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721787741498871054",
+    "instagram": "https://www.instagram.com/reel/DhMv3Xatnvg/"
+   }
+  },
+  {
+   "id": "floating-rocks",
+   "title": "How can rocks float?",
+   "text": "In 2019, sailors near Tonga found a raft made of rocks. Gas trapped in volcanic pumice can make it less dense than water. Some pieces drifted all the way to Fiji.",
+   "len": 34,
+   "row": "wild",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721787055042252046",
+    "instagram": "https://www.instagram.com/reel/DhMvu3bN_h4/"
+   }
+  },
+  {
+   "id": "phone-tilt",
+   "title": "How does your phone know?",
+   "text": "Your phone can tell which edge is closest to the floor. Inside an accelerometer, a tiny suspended mass shifts as you tilt the phone. This animation magnifies the movement.",
+   "len": 29,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721787005683944718",
+    "instagram": "https://www.instagram.com/reel/DhMvnxihfY_/"
+   }
+  },
+  {
+   "id": "raindrop",
+   "title": "Rain looks like a bun?",
+   "text": "The pointy drop belongs on a leaky faucet. A tiny falling drop is nearly round. As it gets bigger, air flattens the bottom until it looks a little like a hamburger bun.",
+   "len": 32,
+   "row": "wild",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786864788688142",
+    "instagram": "https://www.instagram.com/reel/DhMvd0Lh0Xh/"
+   }
+  },
+  {
+   "id": "spring",
+   "title": "Why is it still hanging?",
+   "text": "The top lets go. The bottom stays put for a split second. The spring keeps pulling up on the lowest coil until a change in tension travels all the way down.",
+   "len": 31,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786746584730894",
+    "instagram": "https://www.instagram.com/reel/DhMvQsdS8HZ/"
+   }
+  },
+  {
+   "id": "cat-eyes",
+   "title": "Why do cat eyes glow?",
+   "text": "Turn off the flashlight and the glow goes with it. A shiny layer behind the retina reflects light back through the eye. Some of it comes right back at you.",
+   "len": 28,
+   "row": "wild",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786829015436558",
+    "instagram": "https://www.instagram.com/reel/DhMvHuDBQst/"
+   }
+  },
+  {
+   "id": "feather-hammer",
+   "title": "A feather vs. a hammer?",
+   "text": "On Earth, a hammer leaves a feather in the dust. On the Moon, it was a tie. In 1971, Apollo 15 astronaut Dave Scott showed what happens when there’s almost no air to slow the feather.",
+   "len": 37,
+   "row": "wild",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786685050195213",
+    "instagram": "https://www.instagram.com/reel/DhMvAKjBHfG/"
+   }
+  },
+  {
+   "id": "popcorn",
+   "title": "Popcorn does a backflip?",
+   "text": "That little foot under a popping kernel is made of starch. It pushes against the pan like a spring. A push off center can turn a jump into a flip.",
+   "len": 35,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786717853715725",
+    "instagram": "https://www.instagram.com/reel/DhMuwa9TvPV/"
+   }
+  },
+  {
+   "id": "venus",
+   "title": "A birthday before one spin?",
+   "text": "On Venus you could celebrate a birthday before the planet finished a single turn. An orbit takes about 225 Earth days. A full spin against the stars takes about 243.",
+   "len": 36,
+   "row": "wild",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721787007600446733",
+    "instagram": "https://www.instagram.com/reel/DhMukjqt1uD/"
+   }
+  },
+  {
+   "id": "strawberry",
+   "title": "These dots are all fruits?",
+   "text": "A bite of strawberry can be a bite of dozens of fruits. Each little dot is a dry fruit called an achene. The seed is inside it. The juicy red part grew from the center of a flower.",
+   "len": 30,
+   "row": "home",
+   "date": "2026-12-21",
+   "links": {
+    "tiktok": "https://www.tiktok.com/@rndmlyexplained/video/7721786835810143501",
+    "instagram": "https://www.instagram.com/reel/DhMt8gSiM-W/"
+   }
+  }
+ ]
+}
