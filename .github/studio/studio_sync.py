@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Read real status and analytics from Upload-Post and write data.json for the Channel studio page. Reads only; posts nothing.
+
+  studio_sync.py --out DIR/data.json [--prev OLD_data.json]
+
+Then publish data.json to the studio artifact with publish_files (patch mode). --prev keeps the history of totals,
+so pass the data.json that is live now. Each distinct day adds one point.
+"""
+import argparse, json, os, re, sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path
+import urllib.parse, urllib.request
+API = "https://api.upload-post.com/api"; H = {"Authorization": "Apikey " + os.environ.get("UPLOAD_POST_API_KEY", "added-by-network-proxy")}
+
+def get(path, **q):
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{API}/{path}?{urllib.parse.urlencode(q)}", headers=H), timeout=45) as g: return json.load(g)
+    except (OSError, ValueError): return None
+
+def title(t): return re.sub(r"\s+", " ", re.sub(r"#\w+", "", (t or "").split("\n")[0])).strip()[:160] or "Untitled"
+def iso(t): return t.replace(" ", "T")[:19]+"Z" if t else None
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("--out", required=True); a.add_argument("--prev"); a.add_argument("--light", action="store_true", help="posts older than 10 days are re-read once a day, to save requests"); a = a.parse_args()
+    old = json.loads(Path(a.prev).read_text(encoding="utf-8")) if a.prev and Path(a.prev).exists() else {}
+    age = lambda s, h: bool(s) and (datetime.now(timezone.utc) - datetime.fromisoformat(s.replace("Z", "+00:00"))).total_seconds() > h*3600
+    had = {p["id"]: p for p in old.get("posts", []) if p["state"] == "live"}
+    users = get("uploadposts/users"); hist, page = [], 1
+    while True:
+        h = get("uploadposts/history", limit=100, page=page)
+        if h is None: sys.exit("Could not read the post history, so nothing was written.")
+        hist += h["history"]; page += 1
+        if len(hist) >= h.get("total", 0) or not h["history"] or page > 10: break
+    sched = get("uploadposts/schedule")
+    if users is None or sched is None: sys.exit("Could not read the channels or schedule, so nothing was written.")
+    ch = []
+    for p in users["profiles"]:
+        acc = {x: v for x, v in (p.get("social_accounts") or {}).items() if isinstance(v, dict) and v.get("handle")}
+        an = get(f"analytics/{p['username']}", platforms=",".join(acc)) or {}
+        ch.append({"id": p["username"], "name": p.get("display_name") or p["username"],
+                   "accounts": {x: {"handle": "@"+v["handle"].lstrip("@"), "followers": (an.get(x) or {}).get("followers"), "reauth": bool(v.get("reauth_required"))} for x, v in acc.items()}})
+    def one(x):
+        r = {"id": f"{x.get('request_id')}-{x['platform']}", "ch": x["profile_username"], "pl": x["platform"], "t": iso(x["upload_timestamp"]), "title": title(x.get("post_title")),
+             "url": x.get("post_url"), "len": (x.get("prevalidation_metadata") or {}).get("duration"), "state": "sent"}
+        if not x["success"]: return {**r, "state": "failed", "err": (x.get("error_message") or "No reason given")[:300]}
+        o = had.get(r["id"])
+        if a.light and o and age(r["t"], 240) and not age(o.get("read"), 20): return o
+        q = ((get(f"uploadposts/post-analytics/{x['request_id']}", platform=x["platform"]) or {}).get("platforms") or {}).get(x["platform"]) or {}
+        m = q.get("post_metrics")
+        if not m: return o or r  # keep the last known numbers through a failed read
+        return {**r, "state": "live", "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "asof": iso(q.get("as_of")), "views": m.get("views"), "likes": m.get("likes"), "comments": m.get("comments"), "shares": m.get("shares"), "saves": m.get("saves"),
+                "watch": m.get("average_time_watched") or m.get("avg_watch_seconds"), "full": m.get("full_video_watched_rate"), "skip": m.get("reels_skip_rate"),
+                "keep": [[int(p["second"]), p["percentage"]] for p in m.get("retention") or []], "note": (m.get("warnings") or [None])[0]}
+    with ThreadPoolExecutor(6) as pool: posts = list(pool.map(one, hist))
+    for p in posts:  # a refused post that later went out needs no attention
+        if p["state"] == "failed": p["later"] = any(q["state"] != "failed" and q["pl"] == p["pl"] and q["ch"] == p["ch"] and q["t"] > p["t"] and q["title"] == p["title"] for q in posts)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    snaps = [s for s in old.get("snaps", []) if s["t"][:10] != now[:10]]
+    snaps.append({"t": now, "v": {f"{c['id']}:{x}": sum(p.get("views") or 0 for p in posts if p["ch"] == c["id"] and p["pl"] == x) for c in ch for x in c["accounts"]}})
+    out = {"updated": now, "channels": ch, "posts": sorted(posts, key=lambda p: p["t"], reverse=True), "snaps": snaps,
+           "scheduled": sorted(({"id": x["job_id"], "ch": x["profile_username"], "at": iso(x["scheduled_date"]), "pls": x["platforms"], "title": title(x["title"])} for x in sched["scheduled_posts"]), key=lambda x: x["at"])}
+    lines = lambda k: ",\n".join(json.dumps(x, ensure_ascii=False, separators=(",", ":")) for x in out[k])
+    Path(a.out).write_text('{"updated":"'+now+'",\n'+",\n".join(f'"{k}":[\n{lines(k)}\n]' for k in ("channels", "posts", "scheduled", "snaps"))+"}\n", encoding="utf-8")
+    json.loads(Path(a.out).read_text(encoding="utf-8")); s = [p["state"] for p in posts]
+    print(f"{s.count('live')} live with numbers, {s.count('sent')} sent without numbers yet, {s.count('failed')} not posted, {len(out['scheduled'])} scheduled")
+if __name__ == "__main__": main()
