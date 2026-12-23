@@ -68,7 +68,7 @@ nav a{
 nav a:hover{background:rgba(251,238,222,.14);color:var(--yellow)}
 nav a.cta{background:var(--orange);color:var(--green-deep);border:2.5px solid var(--cream);box-shadow:0 3px 0 var(--yellow)}
 nav a.cta:hover{background:var(--yellow);color:var(--green-deep)}
-@media(max-width:640px){ nav a:not(.cta){display:none} }
+@media(max-width:640px){ header nav a:not(.cta):not(.stu){display:none} header nav a{white-space:nowrap;padding:10px 12px;font-size:14px} header nav{gap:0} }
 
 /* ---------- hero: puppet-theater stage at night ---------- */
 .hero{
@@ -452,6 +452,7 @@ footer nav a:hover{background:rgba(251,238,222,.12);color:var(--yellow)}
     <a href="#follow">Follow</a>
     <a href="#privacy">Privacy</a>
     <a href="#support">Support</a>
+    <a class="stu" href="studio/" rel="nofollow">Studio</a>
     <a class="cta" href="mailto:hello@almostarealboy.com">Say hello</a>
   </nav>
 </header>
