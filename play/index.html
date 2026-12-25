@@ -30,7 +30,7 @@ p{margin:0;max-width:32em;min-height:1.4em}
 <script src="game.js"></script>
 <script>{
 // The game data is encrypted (AES-256-GCM, key from the password by PBKDF2). Nothing here can open it without the password.
-const L={"salt": "QZJXayl+SswV/vQD3nV/FA==", "rounds": 600000, "checkIv": "JvlQwJckQSzP4J8T", "check": "AbK9459dIbEnkYzFCr63boOp", "dataIv": "I+f9k48tob/QAkae", "data": "data.bin?v=66760d16", "engine": "engine.bin?v=72beefe7", "wasmSize": 37686550, "pckSize": 15681012};
+const L={"salt": "ZQKTklUQCXqyhmIxA7Sepw==", "rounds": 600000, "checkIv": "Q+Y3syhrG2Jx6y7i", "check": "B6tB87R/Gj/bwfr5oMmfkKos", "dataIv": "C5p/Zobkeu/LZtTv", "data": "data.bin?v=2c61140a", "engine": "engine.bin?v=72beefe7", "wasmSize": 37686550, "pckSize": 15681012};
 const $=i=>document.getElementById(i),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),net=window.fetch.bind(window);
 const open_=(k,iv,d)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},k,d);
 const clean=s=>s.trim().toLowerCase().replace(/[\s-]+/g,'-');
