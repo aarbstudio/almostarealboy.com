@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Private preview</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#2a1f2b;color:#fff1dc;overflow:hidden;font:700 18px/1.4 system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.full{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:20px;background:linear-gradient(#3b2b4a,#b5695a 58%,#2f2230 58.2%)}
+[hidden]{display:none!important}
+h1{margin:0;font-size:clamp(34px,8vw,60px);line-height:1.1}
+form{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+input,button{font:inherit;min-height:52px;border:0;border-radius:14px;padding:0 18px;box-sizing:border-box}
+input{width:min(340px,86vw);background:#fff1dc;color:#2a1f2b}
+button{background:#ffb94a;color:#2a1f2b;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:4px solid #58b8ff;outline-offset:2px}
+p{margin:0;max-width:32em;min-height:1.4em}
+#track{width:min(420px,76vw);height:18px;border-radius:9px;background:#2a1f2b;padding:3px;box-sizing:border-box}
+#fill{height:100%;width:3%;border-radius:6px;background:#ffb94a}
+#turn{display:none;position:fixed;inset:0;place-content:center;text-align:center;background:#2a1f2b;font-size:24px;padding:24px}
+@media (orientation:portrait) and (pointer:coarse){.on #turn{display:grid}}
+</style></head><body>
+<canvas id="canvas" tabindex="0" hidden>This browser cannot show the game.</canvas>
+<div id="gate" class="full"><h1>Private preview</h1>
+<form id="form"><input id="pass" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" autocapitalize="none" required autofocus><button id="go">Play</button></form>
+<p id="say" role="status">Enter the password to play.</p></div>
+<div id="load" class="full" hidden><h1>Loading</h1><div id="track"><div id="fill"></div></div><p id="msg">Getting the game…</p></div>
+<div id="turn">Turn your phone sideways to play</div>
+<script src="game.js"></script>
+<script>{
+// The game data is encrypted (AES-256-GCM, key from the password by PBKDF2). Nothing here can open it without the password.
+const L={"salt": "QZJXayl+SswV/vQD3nV/FA==", "rounds": 600000, "checkIv": "JvlQwJckQSzP4J8T", "check": "AbK9459dIbEnkYzFCr63boOp", "dataIv": "I+f9k48tob/QAkae", "data": "data.bin?v=66760d16", "engine": "engine.bin?v=72beefe7", "wasmSize": 37686550, "pckSize": 15681012};
+const $=i=>document.getElementById(i),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),net=window.fetch.bind(window);
+const open_=(k,iv,d)=>crypto.subtle.decrypt({name:'AES-GCM',iv:un(iv)},k,d);
+const clean=s=>s.trim().toLowerCase().replace(/[\s-]+/g,'-');
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();$('go').disabled=true;$('say').textContent='Checking…';
+  let key;
+  try{
+    const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(clean($('pass').value)),'PBKDF2',false,['deriveKey']);
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(L.salt),iterations:L.rounds},b,{name:'AES-GCM',length:256},false,['decrypt']);
+    await open_(key,L.checkIv,un(L.check));
+  }catch{$('say').textContent='That password is not right. Try again.';$('go').disabled=false;$('pass').select();return}
+  $('pass').value='';$('pass').blur();$('gate').hidden=true;$('load').hidden=false;start(key);
+});
+function start(key){
+  const unzip=(body,type)=>new Response(body.pipeThrough(new DecompressionStream('gzip')),{headers:{'Content-Type':type}});
+  const get=async u=>{const r=await net(u);if(!r.ok)throw new Error('a file did not download');return r};
+  window.fetch=async(u,o)=>{
+    const x=String(u.url||u).split('?')[0].split('.').pop();
+    if(x==='wasm')return unzip((await get(L.engine)).body,'application/wasm');
+    if(x==='pck')return unzip(new Blob([await open_(key,L.dataIv,await (await get(L.data)).arrayBuffer())]).stream(),'application/octet-stream');
+    return net(u,o);
+  };
+  const fail=e=>{$('load').hidden=false;$('msg').textContent='The game could not start: '+(e&&e.message||e)+'. Try a recent Chrome, Edge, Firefox or Safari.'};
+  const canvas=$('canvas'),total=L.wasmSize+L.pckSize;canvas.hidden=false;document.body.className='on';
+  addEventListener('keydown',e=>{if(['Tab',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','/'].includes(e.key))e.preventDefault()});
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',()=>canvas.focus());
+  new Engine({args:[],canvasResizePolicy:2,executable:'game',mainPack:'game.pck',fileSizes:{'game.wasm':L.wasmSize,'game.pck':L.pckSize},focusCanvas:true,ensureCrossOriginIsolationHeaders:false,serviceWorker:''})
+    .startGame({canvas,onProgress:a=>{$('fill').style.width=Math.min(100,3+97*a/total)+'%';if(a>=total)$('msg').textContent='Starting…'}})
+    .then(()=>{$('load').hidden=true;canvas.focus()},fail);
+}
+}</script></body></html>
