@@ -33,25 +33,28 @@ footer{font-size:15px;color:#4e614c;margin-top:24px}
 <main>
   <img src="/img/seal-small.jpg" width="88" height="88" alt="Almost a Real Boy">
   <h1>Private studio</h1>
-  <p>Open PlotPanic Studio on the computer running the app. If the app is closed, start it first.</p>
-  <a id="go" href="http://localhost:4321/" rel="noreferrer">Open Studio</a>
-  <label hidden id="choice"><input type="checkbox" id="remember" checked> Open automatically in this browser next time</label>
+  <p>Sign in with your studio passphrase. The computer running PlotPanic Studio needs to be online.</p>
+  <a id="go" href="https://studio.almostarealboy.com/" rel="noreferrer">Sign in to Studio</a>
+  <div style="margin-top:30px"><a id="local" href="http://localhost:4321/" rel="noreferrer">Open the app on this computer</a></div>
+  <label hidden id="choice"><input type="checkbox" id="remember" checked> Remember this computer for local access</label>
   <footer><a href="/">Back to Almost a Real Boy</a></footer>
 </main>
 <script>
 const go = document.getElementById('go');
+const local = document.getElementById('local');
+const setup = new URLSearchParams(location.search).has('setup');
 const remember = document.getElementById('remember');
 const key = 'plotpanic.openLocalStudio';
-if (/^#[\w:-]+$/.test(location.hash)) go.hash = location.hash;
+if (/^#[\w:-]+$/.test(location.hash)) go.hash = local.hash = location.hash;
 
 // Only a browser whose owner opted in should navigate to a local service.
 let auto = false;
 try {
-  if (new URLSearchParams(location.search).has('setup')) localStorage.removeItem(key);
+  if (setup) localStorage.removeItem(key);
   auto = localStorage.getItem(key) === 'yes';
   document.getElementById('choice').hidden = false;
 } catch {}
-go.addEventListener('click', () => {
+local.addEventListener('click', () => {
   try {
     if (remember.checked) localStorage.setItem(key, 'yes');
     else localStorage.removeItem(key);
@@ -70,9 +73,12 @@ async function clearOldStudio() {
   }
 }
 const cleanup = clearOldStudio().catch(() => {});
-if (auto) {
+// Phones go straight to the private sign-in. A previous local choice
+// on a phone referred to the phone itself, not the studio host.
+const mobile = matchMedia('(pointer: coarse) and (max-width: 1100px)').matches;
+if (!setup && (mobile || auto)) {
   Promise.race([cleanup, new Promise(resolve => setTimeout(resolve, 500))])
-    .then(() => location.replace(go.href));
+    .then(() => location.replace(mobile ? go.href : local.href));
 }
 </script>
 </body>
