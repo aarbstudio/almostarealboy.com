@@ -1,13 +1,79 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Studio</title><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#18181b">
-<noscript><meta http-equiv="refresh" content="0;url=https://claude.ai/artifact/LA2cfKxiKn7mdrpeJ7c7Yy"></noscript>
-<style>body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px;background:#18181b;color:#fff;font:17px/1.5 system-ui,sans-serif;text-align:center}p{margin:0}a{background:#ff7aa6;color:#2a0616;font-weight:700;text-decoration:none;padding:13px 22px;border-radius:9px}</style></head>
-<body><p>Opening the studio in Claude.</p><a id="go" href="https://claude.ai/artifact/LA2cfKxiKn7mdrpeJ7c7Yy">Open the studio</a>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio — Almost a Real Boy</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#18311b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="/img/seal-small.jpg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;
+  font:17px/1.55 system-ui,sans-serif;color:#18311b;background-color:#fbeede;
+  background-image:radial-gradient(circle,#ed671222 0 3px,transparent 4px),radial-gradient(circle,#1a516f16 0 3px,transparent 4px);
+  background-size:150px 150px,190px 190px;background-position:0 0,70px 90px}
+main{max-width:28rem;text-align:center}
+img{border-radius:24%;border:3px solid #f6a400;box-shadow:4px 4px #bb2723}
+h1{font-size:clamp(2rem,8vw,2.8rem);letter-spacing:-.04em;line-height:1.12;margin:22px 0 12px}
+p{margin:0 auto 24px;max-width:23em}
+a{color:inherit;text-underline-offset:4px}
+a:focus-visible{outline:3px solid #1a516f;outline-offset:6px}
+#go{display:inline-block;padding:13px 28px;background:#18311b;color:#fff7ea;border-radius:32px;box-shadow:0 5px #f6a400;font-weight:750;text-decoration:none}
+#go:hover{background:#234a28}
+label:not([hidden]){display:block;cursor:pointer;margin:18px 0 28px;font-size:15px}
+input{accent-color:#18311b;width:17px;height:17px;vertical-align:-3px}
+footer{font-size:15px;color:#4e614c;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+  <img src="/img/seal-small.jpg" width="88" height="88" alt="Almost a Real Boy">
+  <h1>Private studio</h1>
+  <p>Open PlotPanic Studio on the computer running the app. If the app is closed, start it first.</p>
+  <a id="go" href="http://localhost:4321/" rel="noreferrer">Open Studio</a>
+  <label hidden id="choice"><input type="checkbox" id="remember" checked> Open automatically in this browser next time</label>
+  <footer><a href="/">Back to Almost a Real Boy</a></footer>
+</main>
 <script>
-/* The studio lives in Claude. This page only forwards there, keeping the part after # (an episode, a tab), and clears the old offline copy. */
-const to='https://claude.ai/artifact/LA2cfKxiKn7mdrpeJ7c7Yy'+(/^#[\w:-]+$/.test(location.hash)?location.hash:'');document.getElementById('go').href=to;
-const clear=async()=>{for(const k of await caches.keys())if(k.startsWith('studio-'))await caches.delete(k);for(const r of await navigator.serviceWorker.getRegistrations())if(new URL(r.scope).pathname==='/studio/')await r.unregister()};
-Promise.race([clear().catch(()=>{}),new Promise(r=>setTimeout(r,1500))]).then(()=>location.replace(to));
-</script></body></html>
+const go = document.getElementById('go');
+const remember = document.getElementById('remember');
+const key = 'plotpanic.openLocalStudio';
+if (/^#[\w:-]+$/.test(location.hash)) go.hash = location.hash;
+
+// Only a browser whose owner opted in should navigate to a local service.
+let auto = false;
+try {
+  if (new URLSearchParams(location.search).has('setup')) localStorage.removeItem(key);
+  auto = localStorage.getItem(key) === 'yes';
+  document.getElementById('choice').hidden = false;
+} catch {}
+go.addEventListener('click', () => {
+  try {
+    if (remember.checked) localStorage.setItem(key, 'yes');
+    else localStorage.removeItem(key);
+  } catch {}
+});
+
+// Retire only the old studio's offline copies and worker.
+async function clearOldStudio() {
+  if ('serviceWorker' in navigator) {
+    for (const registration of await navigator.serviceWorker.getRegistrations()) {
+      if (new URL(registration.scope).pathname === '/studio/') await registration.unregister();
+    }
+  }
+  if ('caches' in window) {
+    for (const name of await caches.keys()) if (name.startsWith('studio-')) await caches.delete(name);
+  }
+}
+const cleanup = clearOldStudio().catch(() => {});
+if (auto) {
+  Promise.race([cleanup, new Promise(resolve => setTimeout(resolve, 500))])
+    .then(() => location.replace(go.href));
+}
+</script>
+</body>
+</html>
