@@ -1,1 +1,0 @@
-(()=>{const u=new URL(location.href),n=+(u.searchParams.get('n')||0);if(n<3)setTimeout(()=>{u.searchParams.set('n',n+1);u.searchParams.set('t',Date.now().toString(36));location.replace(u)},n*3000)})()
